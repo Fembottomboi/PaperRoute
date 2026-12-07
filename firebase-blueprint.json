@@ -1,0 +1,340 @@
+{
+  "entities": {
+    "Route": {
+      "title": "Route",
+      "description": "A decoded newspaper delivery route parsed from route sheet photos or PDFs.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Human-readable route identifier and title."
+        },
+        "regionHint": {
+          "type": "string",
+          "description": "Optional city/state region anchor for street geocoding."
+        },
+        "rawHeaderNotes": {
+          "type": "string",
+          "description": "Gate codes and complex instructions extracted from sheet header."
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["PHOTOS", "PDF", "MANUAL"],
+          "description": "Input source used to generate the route."
+        },
+        "pageCount": {
+          "type": "integer",
+          "description": "Number of route sheet pages imported."
+        },
+        "optimizationMode": {
+          "type": "string",
+          "enum": ["ORIGINAL", "OPTIMIZED_FASTEST"],
+          "description": "Active stop sequence mode."
+        },
+        "originalDistanceMiles": {
+          "type": "number",
+          "description": "Estimated total driving distance in original sheet order."
+        },
+        "optimizedDistanceMiles": {
+          "type": "number",
+          "description": "Estimated total driving distance in speed-optimized order."
+        },
+        "originalMinutes": {
+          "type": "integer",
+          "description": "Estimated driving duration in minutes for original order."
+        },
+        "optimizedMinutes": {
+          "type": "integer",
+          "description": "Estimated driving duration in minutes for optimized order."
+        },
+        "stopCount": {
+          "type": "integer",
+          "description": "Total number of stops in this route."
+        },
+        "completedCount": {
+          "type": "integer",
+          "description": "Number of stops marked delivered."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when route was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when route was last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "regionHint",
+        "rawHeaderNotes",
+        "sourceType",
+        "pageCount",
+        "optimizationMode",
+        "originalDistanceMiles",
+        "optimizedDistanceMiles",
+        "originalMinutes",
+        "optimizedMinutes",
+        "stopCount",
+        "completedCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RouteStop": {
+      "title": "RouteStop",
+      "description": "A single turn or delivery stop along a newspaper route.",
+      "type": "object",
+      "properties": {
+        "routeId": {
+          "type": "string",
+          "description": "Parent route document ID."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "originalOrder": {
+          "type": "integer",
+          "description": "Zero-based index in the original printed route sheet."
+        },
+        "optimizedOrder": {
+          "type": "integer",
+          "description": "Zero-based index in the shortest-distance optimized order."
+        },
+        "rawLine": {
+          "type": "string",
+          "description": "Verbatim line from the route sheet."
+        },
+        "shorthandCode": {
+          "type": "string",
+          "description": "Extracted shorthand code such as XL, VL, M-ON, R, L."
+        },
+        "turnInstruction": {
+          "type": "string",
+          "description": "Human-readable decoded turn or delivery instruction."
+        },
+        "streetName": {
+          "type": "string",
+          "description": "Normalized street or complex name."
+        },
+        "approachDirection": {
+          "type": "string",
+          "enum": ["LEFT", "RIGHT", "STRAIGHT", "MERGE", "VEER_LEFT", "VEER_RIGHT", "START"],
+          "description": "Turn geometry direction for 3D map visualization."
+        },
+        "gateCode": {
+          "type": "string",
+          "description": "Extracted gate code if applicable."
+        },
+        "deliveryNote": {
+          "type": "string",
+          "description": "Special delivery note or complex rule."
+        },
+        "prdCount": {
+          "type": "integer",
+          "description": "PRD column value."
+        },
+        "srvCount": {
+          "type": "integer",
+          "description": "SRV column value."
+        },
+        "drwCount": {
+          "type": "integer",
+          "description": "DRW column value."
+        },
+        "latitude": {
+          "type": "number",
+          "description": "Latitude coordinate (geocoded or topology fallback)."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "Longitude coordinate (geocoded or topology fallback)."
+        },
+        "geocoded": {
+          "type": "boolean",
+          "description": "Whether coordinates were resolved from real-world geocoding."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the stop has been marked delivered."
+        },
+        "confidence": {
+          "type": "string",
+          "enum": ["HIGH", "MEDIUM", "NEEDS_REVIEW"],
+          "description": "AI parsing confidence level."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when stop was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when stop was last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "routeId",
+        "userId",
+        "originalOrder",
+        "optimizedOrder",
+        "rawLine",
+        "shorthandCode",
+        "turnInstruction",
+        "streetName",
+        "approachDirection",
+        "gateCode",
+        "deliveryNote",
+        "prdCount",
+        "srvCount",
+        "drwCount",
+        "latitude",
+        "longitude",
+        "geocoded",
+        "completed",
+        "confidence",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LanguageRule": {
+      "title": "LanguageRule",
+      "description": "User-taught shorthand symbol or turn convention used to condition AI route decoding.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "token": {
+          "type": "string",
+          "description": "Route sheet shorthand token such as XL, VL, M-ON, or <."
+        },
+        "meaning": {
+          "type": "string",
+          "description": "Plain-English meaning taught by the carrier."
+        },
+        "turnBehavior": {
+          "type": "string",
+          "enum": ["LEFT", "RIGHT", "STRAIGHT", "MERGE", "VEER_LEFT", "VEER_RIGHT", "NOTE", "GATE_CODE"],
+          "description": "Semantic turn or metadata classification."
+        },
+        "exampleLine": {
+          "type": "string",
+          "description": "Example route sheet line demonstrating the rule."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["USER_MANUAL", "AI_TRAINED"],
+          "description": "Whether created manually or extracted from AI trainer chat."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when rule was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when rule was last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "token",
+        "meaning",
+        "turnBehavior",
+        "exampleLine",
+        "source",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TrainerMessage": {
+      "title": "TrainerMessage",
+      "description": "Conversational message between carrier and AI trainer for teaching route shorthand.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["USER", "MODEL"],
+          "description": "Message sender role."
+        },
+        "text": {
+          "type": "string",
+          "description": "Message body."
+        },
+        "proposedRuleToken": {
+          "type": "string",
+          "description": "Optional shorthand token extracted by AI."
+        },
+        "proposedRuleMeaning": {
+          "type": "string",
+          "description": "Optional meaning extracted by AI."
+        },
+        "proposedRuleBehavior": {
+          "type": "string",
+          "enum": ["LEFT", "RIGHT", "STRAIGHT", "MERGE", "VEER_LEFT", "VEER_RIGHT", "NOTE", "GATE_CODE"],
+          "description": "Optional turn behavior extracted by AI."
+        },
+        "proposedRuleExample": {
+          "type": "string",
+          "description": "Optional example line extracted by AI."
+        },
+        "ruleApplied": {
+          "type": "boolean",
+          "description": "Whether the proposed rule was saved to the user's dictionary."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when message was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when message was updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "role",
+        "text",
+        "ruleApplied",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/routes/{routeId}": {
+      "schema": { "$ref": "#/entities/Route" },
+      "description": "Per-user saved newspaper delivery routes."
+    },
+    "/users/{userId}/routes/{routeId}/stops/{stopId}": {
+      "schema": { "$ref": "#/entities/RouteStop" },
+      "description": "Decoded stops belonging to a user's route."
+    },
+    "/users/{userId}/languageRules/{ruleId}": {
+      "schema": { "$ref": "#/entities/LanguageRule" },
+      "description": "Custom shorthand dictionary rules taught by the user."
+    },
+    "/users/{userId}/trainerMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/TrainerMessage" },
+      "description": "AI trainer chat history for teaching route notation."
+    }
+  }
+}

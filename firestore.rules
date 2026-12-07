@@ -1,0 +1,264 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all unmatched reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Enum Helpers ---
+    function isValidSourceType(v) {
+      return v in ['PHOTOS', 'PDF', 'MANUAL'];
+    }
+
+    function isValidOptimizationMode(v) {
+      return v in ['ORIGINAL', 'OPTIMIZED_FASTEST'];
+    }
+
+    function isValidApproachDirection(v) {
+      return v in ['LEFT', 'RIGHT', 'STRAIGHT', 'MERGE', 'VEER_LEFT', 'VEER_RIGHT', 'START'];
+    }
+
+    function isValidConfidence(v) {
+      return v in ['HIGH', 'MEDIUM', 'NEEDS_REVIEW'];
+    }
+
+    function isValidTurnBehavior(v) {
+      return v in ['LEFT', 'RIGHT', 'STRAIGHT', 'MERGE', 'VEER_LEFT', 'VEER_RIGHT', 'NOTE', 'GATE_CODE'];
+    }
+
+    function isValidRuleSource(v) {
+      return v in ['USER_MANUAL', 'AI_TRAINED'];
+    }
+
+    function isValidMessageRole(v) {
+      return v in ['USER', 'MODEL'];
+    }
+
+    // --- Validation Blueprints ---
+    function isValidRoute(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.regionHint is string && data.regionHint.size() <= 120 &&
+             data.rawHeaderNotes is string && data.rawHeaderNotes.size() <= 2000 &&
+             isValidSourceType(data.sourceType) &&
+             data.pageCount is int && data.pageCount >= 0 && data.pageCount <= 200 &&
+             isValidOptimizationMode(data.optimizationMode) &&
+             data.originalDistanceMiles is number && data.originalDistanceMiles >= 0.0 && data.originalDistanceMiles <= 5000.0 &&
+             data.optimizedDistanceMiles is number && data.optimizedDistanceMiles >= 0.0 && data.optimizedDistanceMiles <= 5000.0 &&
+             data.originalMinutes is int && data.originalMinutes >= 0 && data.originalMinutes <= 10000 &&
+             data.optimizedMinutes is int && data.optimizedMinutes >= 0 && data.optimizedMinutes <= 10000 &&
+             data.stopCount is int && data.stopCount >= 0 && data.stopCount <= 3000 &&
+             data.completedCount is int && data.completedCount >= 0 && data.completedCount <= 3000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRouteStop(data, userId, routeId) {
+      return data.routeId is string && data.routeId == routeId &&
+             data.userId is string && data.userId == userId &&
+             data.originalOrder is int && data.originalOrder >= 0 && data.originalOrder <= 3000 &&
+             data.optimizedOrder is int && data.optimizedOrder >= 0 && data.optimizedOrder <= 3000 &&
+             data.rawLine is string && data.rawLine.size() >= 1 && data.rawLine.size() <= 300 &&
+             data.shorthandCode is string && data.shorthandCode.size() <= 40 &&
+             data.turnInstruction is string && data.turnInstruction.size() >= 1 && data.turnInstruction.size() <= 300 &&
+             data.streetName is string && data.streetName.size() >= 1 && data.streetName.size() <= 200 &&
+             isValidApproachDirection(data.approachDirection) &&
+             data.gateCode is string && data.gateCode.size() <= 80 &&
+             data.deliveryNote is string && data.deliveryNote.size() <= 500 &&
+             data.prdCount is int && data.prdCount >= 0 && data.prdCount <= 10000 &&
+             data.srvCount is int && data.srvCount >= 0 && data.srvCount <= 10000 &&
+             data.drwCount is int && data.drwCount >= 0 && data.drwCount <= 10000 &&
+             data.latitude is number && data.latitude >= -90.0 && data.latitude <= 90.0 &&
+             data.longitude is number && data.longitude >= -180.0 && data.longitude <= 180.0 &&
+             data.geocoded is bool &&
+             data.completed is bool &&
+             isValidConfidence(data.confidence) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLanguageRule(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.token is string && data.token.size() >= 1 && data.token.size() <= 40 &&
+             data.meaning is string && data.meaning.size() >= 1 && data.meaning.size() <= 240 &&
+             isValidTurnBehavior(data.turnBehavior) &&
+             data.exampleLine is string && data.exampleLine.size() <= 200 &&
+             isValidRuleSource(data.source) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTrainerMessage(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             isValidMessageRole(data.role) &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 4000 &&
+             (!('proposedRuleToken' in data) || (data.proposedRuleToken is string && data.proposedRuleToken.size() <= 40)) &&
+             (!('proposedRuleMeaning' in data) || (data.proposedRuleMeaning is string && data.proposedRuleMeaning.size() <= 240)) &&
+             (!('proposedRuleBehavior' in data) || isValidTurnBehavior(data.proposedRuleBehavior)) &&
+             (!('proposedRuleExample' in data) || (data.proposedRuleExample is string && data.proposedRuleExample.size() <= 200)) &&
+             data.ruleApplied is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId}/routes/{routeId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(routeId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(routeId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'title', 'regionHint', 'rawHeaderNotes', 'sourceType',
+                         'pageCount', 'optimizationMode', 'originalDistanceMiles',
+                         'optimizedDistanceMiles', 'originalMinutes', 'optimizedMinutes',
+                         'stopCount', 'completedCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'title', 'regionHint', 'rawHeaderNotes', 'sourceType',
+                         'pageCount', 'optimizationMode', 'originalDistanceMiles',
+                         'optimizedDistanceMiles', 'originalMinutes', 'optimizedMinutes',
+                         'stopCount', 'completedCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidRoute(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(routeId) &&
+                       isValidRoute(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'regionHint', 'rawHeaderNotes', 'optimizationMode',
+                         'originalDistanceMiles', 'optimizedDistanceMiles',
+                         'originalMinutes', 'optimizedMinutes', 'stopCount',
+                         'completedCount', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(routeId);
+
+      match /stops/{stopId} {
+        allow list: if isOwner(userId) && isValidId(routeId);
+        allow get: if isOwner(userId) && isValidId(routeId) && isValidId(stopId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(routeId) &&
+                         isValidId(stopId) &&
+                         incoming().keys().hasAll([
+                           'routeId', 'userId', 'originalOrder', 'optimizedOrder',
+                           'rawLine', 'shorthandCode', 'turnInstruction', 'streetName',
+                           'approachDirection', 'gateCode', 'deliveryNote',
+                           'prdCount', 'srvCount', 'drwCount', 'latitude', 'longitude',
+                           'geocoded', 'completed', 'confidence', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'routeId', 'userId', 'originalOrder', 'optimizedOrder',
+                           'rawLine', 'shorthandCode', 'turnInstruction', 'streetName',
+                           'approachDirection', 'gateCode', 'deliveryNote',
+                           'prdCount', 'srvCount', 'drwCount', 'latitude', 'longitude',
+                           'geocoded', 'completed', 'confidence', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidRouteStop(incoming(), userId, routeId) &&
+                         existsAfter(/databases/$(database)/documents/users/$(userId)/routes/$(routeId));
+
+        allow update: if isOwner(userId) &&
+                         isValidId(routeId) &&
+                         isValidId(stopId) &&
+                         isValidRouteStop(incoming(), userId, routeId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().routeId == existing().routeId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'optimizedOrder', 'shorthandCode', 'turnInstruction',
+                           'streetName', 'approachDirection', 'gateCode', 'deliveryNote',
+                           'latitude', 'longitude', 'geocoded', 'completed',
+                           'confidence', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(routeId) && isValidId(stopId);
+      }
+    }
+
+    match /users/{userId}/languageRules/{ruleId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(ruleId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(ruleId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'token', 'meaning', 'turnBehavior',
+                         'exampleLine', 'source', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'token', 'meaning', 'turnBehavior',
+                         'exampleLine', 'source', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidLanguageRule(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(ruleId) &&
+                       isValidLanguageRule(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'token', 'meaning', 'turnBehavior', 'exampleLine', 'source', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(ruleId);
+    }
+
+    match /users/{userId}/trainerMessages/{messageId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(messageId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(messageId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'role', 'text', 'ruleApplied', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'role', 'text', 'proposedRuleToken',
+                         'proposedRuleMeaning', 'proposedRuleBehavior',
+                         'proposedRuleExample', 'ruleApplied', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTrainerMessage(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(messageId) &&
+                       isValidTrainerMessage(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().role == existing().role &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'ruleApplied', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(messageId);
+    }
+  }
+}
